@@ -1,0 +1,524 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    14px "Inter Variable",
+    sans-serif;
+  color: #191d31;
+  background: #fafbfe;
+  --purple: #5845dc;
+  --line: #e2e4ed;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+}
+button,
+select {
+  cursor: pointer;
+  font-weight: 550;
+}
+button:hover,
+a:hover {
+  color: var(--purple);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button,
+header,
+nav,
+.account,
+.heading,
+.filters,
+label,
+.count,
+p,
+a,
+.legend,
+aside {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+button {
+  padding: 10px 12px;
+  justify-content: center;
+  border-radius: 10px;
+}
+svg:not(.poster):not(.leaflet-zoom-animated) {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+header {
+  background: white;
+  padding: 0 4%;
+  height: 76px;
+  border-bottom: 1px solid var(--line);
+  gap: 5vw;
+}
+.brand {
+  font-size: 21px;
+  letter-spacing: -0.9px;
+  font-weight: 780;
+  padding: 0;
+}
+.brand span {
+  background: var(--purple);
+  color: white;
+  padding: 9px;
+  border-radius: 12px;
+  display: flex;
+}
+nav,
+nav button {
+  height: 100%;
+  border-radius: 0;
+}
+nav button {
+  color: #62677a;
+  border-bottom: 3px solid transparent;
+  padding-top: 13px;
+}
+.active {
+  color: var(--purple);
+  border-color: var(--purple);
+}
+.account {
+  margin-left: auto;
+}
+.account strong {
+  max-width: 100px;
+  overflow: hidden;
+}
+.primary {
+  background: var(--purple);
+  color: white;
+  padding: 12px 21px;
+}
+.primary:hover {
+  background: #4332bc;
+  color: white;
+}
+main {
+  width: 92%;
+  margin: auto;
+  max-width: 1580px;
+}
+.heading,
+.count,
+aside {
+  justify-content: space-between;
+}
+h1 {
+  font-size: clamp(26px, 2.5vw, 38px);
+  letter-spacing: -1.4px;
+  margin: 0;
+}
+.heading {
+  margin: 30px 0 22px;
+}
+.location,
+.panel button:not(.close, .primary) {
+  color: var(--purple);
+  background: #eeecff;
+}
+.filters {
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.filters label,
+.panel input,
+.panel select {
+  background: white;
+  border: 1px solid #dcdfea;
+  border-radius: 11px;
+  padding: 0 16px;
+  height: 48px;
+}
+.filters label {
+  width: 22%;
+  position: relative;
+}
+.filters .search,
+.search input {
+  flex: 1;
+  min-width: 0;
+}
+.filters svg,
+.count svg,
+p svg {
+  color: #808599;
+}
+.filters select,
+.count select {
+  appearance: none;
+  flex: 1;
+  padding: 12px 22px 12px 0;
+}
+.filters label svg:last-child,
+.count label svg:last-child {
+  position: absolute;
+  right: 13px;
+  pointer-events: none;
+}
+.split {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 24px;
+  height: calc(100dvh - 272px);
+  min-height: 440px;
+  padding-bottom: 20px;
+}
+.results {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 4px;
+}
+.count {
+  padding-bottom: 10px;
+}
+.count b {
+  font-size: 17px;
+  letter-spacing: -0.45px;
+}
+.count label {
+  position: relative;
+  color: #656a80;
+  font-size: 13px;
+}
+.count label svg:last-child {
+  right: 0;
+}
+.card,
+.canvas {
+  border-radius: 17px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: white;
+}
+.card {
+  width: 100%;
+  margin-bottom: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 13px;
+  gap: 16px;
+  box-shadow: 0 2px 4px #27234804;
+}
+.card:hover {
+  border-color: #a39af0;
+  box-shadow: 0 3px 12px #3822780d;
+}
+.poster {
+  width: 24%;
+  border-radius: 11px;
+  flex: none;
+  max-width: 116px;
+}
+.card div {
+  min-width: 0;
+}
+small {
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+h3 {
+  font-size: 18px;
+  letter-spacing: -0.45px;
+  margin: 6px 0 10px;
+  overflow-wrap: anywhere;
+}
+p {
+  font-size: 13px;
+  color: #646a80;
+  margin: 6px 0;
+  line-height: 1.5;
+  font-weight: 450;
+}
+p svg:not(.poster) {
+  max-width: 15px;
+}
+.end {
+  margin-left: auto;
+  display: grid;
+  align-self: stretch;
+  justify-items: end;
+  align-content: space-between;
+  padding: 5px 0;
+  flex: none;
+  font-size: 12px;
+}
+.end b,
+.pin b {
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+}
+.end strong {
+  font-weight: 600;
+  color: #575e74;
+}
+.canvas {
+  position: relative;
+  isolation: isolate;
+}
+.map {
+  height: 100%;
+  background: #e3e9ed;
+  z-index: 0;
+}
+.float,
+.legend {
+  position: absolute;
+  left: 16px;
+  background: white;
+  box-shadow: 0 2px 10px #2223;
+  z-index: 2;
+  font-size: 12px;
+}
+.float {
+  top: 16px;
+}
+.legend {
+  bottom: 24px;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+.dot,
+.legend i {
+  background: #316bfb;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 7px #346eff33;
+}
+.legend i {
+  height: 11px;
+  width: 11px;
+  border: 1px solid white;
+  box-shadow: 0 0 0 3px #346eff22;
+}
+.pin {
+  transform-origin: bottom;
+}
+.pin b {
+  width: 36px;
+  height: 36px;
+  border: 3px solid white;
+  box-shadow: 0 3px 7px #18223b55;
+  font: 700 14px "Inter Variable";
+}
+.pin b:after {
+  position: absolute;
+  content: "";
+  bottom: -4px;
+  border-top: 7px solid white;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+}
+.picking .map,
+.panel .map {
+  cursor: crosshair;
+}
+aside {
+  background: #ffefd9;
+  border-radius: 9px;
+  padding: 4px 14px;
+  margin: 8px 0;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: #17143077;
+  display: grid;
+  place-items: center;
+  z-index: 2000;
+  padding: 16px;
+}
+.panel,
+form,
+.empty {
+  display: grid;
+  gap: 15px;
+}
+.panel {
+  position: relative;
+  background: white;
+  padding: 32px;
+  border-radius: 20px;
+  width: min(450px, 94vw);
+  max-height: 92dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.panel h2 {
+  margin: 0 22px 0 0;
+  letter-spacing: -0.7px;
+}
+.panel p {
+  margin: 0;
+  font-size: 15px;
+}
+.panel label {
+  display: grid;
+  text-transform: capitalize;
+}
+.panel .map {
+  height: 220px;
+}
+a,
+.empty button {
+  color: var(--purple);
+}
+.empty {
+  text-align: center;
+  padding: 40px;
+}
+@media (max-width: 1000px) {
+  header {
+    gap: 10px;
+  }
+  .split {
+    grid-template-columns: 49% 1fr;
+    gap: 12px;
+  }
+  .card {
+    gap: 10px;
+  }
+  .filters label {
+    width: 26%;
+  }
+  .brand {
+    font-size: 18px;
+  }
+}
+@media (max-width: 800px) {
+  header {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: 12px;
+    gap: 5px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    height: 46px;
+  }
+  nav button {
+    flex: 1;
+  }
+  .account {
+    gap: 2px;
+    font-size: 12px;
+  }
+  .account button {
+    padding: 8px;
+  }
+  .account strong {
+    display: none;
+  }
+  .brand {
+    font-size: 16px;
+  }
+  .brand span {
+    padding: 6px;
+  }
+  .heading {
+    margin: 20px 0 15px;
+  }
+  .heading button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  .filters {
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .filters .search {
+    flex-basis: 100%;
+  }
+  .filters label {
+    width: calc(50% - 4px);
+    padding: 0 9px;
+    font-size: 12px;
+    height: 42px;
+    gap: 4px;
+  }
+  .filters label svg:last-child {
+    right: 6px;
+  }
+  .split {
+    height: auto;
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .canvas {
+    height: 40dvh;
+    min-height: 280px;
+  }
+  .legend {
+    font-size: 10px;
+    left: 8px;
+    padding: 8px;
+  }
+  .float {
+    top: 8px;
+    left: 8px;
+  }
+  .picking .canvas {
+    height: 65dvh;
+  }
+  .card {
+    padding: 10px;
+  }
+  h3 {
+    font-size: 16px;
+  }
+  p {
+    font-size: 12px;
+  }
+  .end {
+    font-size: 11px;
+  }
+}
+@media (max-width: 440px) {
+  .brand {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .account button {
+    padding: 7px 5px;
+    gap: 3px;
+  }
+  .heading h1 {
+    font-size: 22px;
+  }
+  .location {
+    max-width: 128px;
+  }
+  .filters label > svg:first-child:not(:only-child) {
+    display: none;
+  }
+  .account button svg:last-child:not(:only-child) {
+    display: none;
+  }
+}
