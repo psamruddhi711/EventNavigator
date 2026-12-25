@@ -522,3 +522,104 @@ a,
     display: none;
   }
 }
+
+.role {
+  display: block;
+  font-size: 11px;
+  color: var(--purple);
+  text-transform: capitalize;
+}
+.join {
+  color: var(--purple);
+}
+.roles,
+.saveActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.roles legend {
+  padding: 0 0 10px;
+  font-weight: 600;
+}
+.panel .roles label {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 10px;
+  cursor: pointer;
+  text-transform: none;
+  align-content: start;
+}
+.roles label:has(:checked) {
+  border-color: var(--purple);
+  background: #f3f1ff;
+  color: var(--purple);
+}
+.roles label:focus-within {
+  outline: 2px solid var(--purple);
+}
+.panel .roles input {
+  position: absolute;
+  right: 7px;
+  top: 12px;
+  height: 15px;
+  width: 15px;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+.roles span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-weight: 650;
+}
+.panel .roles p {
+  font-size: 12px;
+}
+.draft,
+.live {
+  display: inline-block;
+  padding: 3px 6px;
+  letter-spacing: 0.2px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+.draft {
+  color: #874807;
+  background: #fff1d7;
+}
+.live {
+  color: #156647;
+  background: #e3f7ee;
+}
+.saveActions button:only-child {
+  grid-column: 1/-1;
+}
+@media (max-width: 520px) {
+  .roles {
+    grid-template-columns: 1fr;
+  }
+  .account > button:first-child {
+    max-width: 100px;
+    font-size: 11px;
+  }
+  .account {
+    gap: 0;
+  }
+  .account > button:first-child svg {
+    display: none;
+  }
+  .account .join {
+    padding: 5px;
+  }
+  .panel {
+    padding: 25px 18px;
+  }
+  .saveActions button {
+    padding: 10px;
+  }
+}

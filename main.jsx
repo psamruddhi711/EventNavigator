@@ -203,7 +203,9 @@ function App() {
     [coords, position] = useState(pune);
   const { events, user } = data,
     admin = user?.role === "admin",
-    manage = view === "Manage";
+    manager = admin || user?.role === "organizer",
+    canManage = (e) => admin || (manager && e.owner_id === user.id),
+    manage = manager && view === "Manage";
   const all = events.map((e) => ({
     ...e,
     d: distance(origin, [e.lat, e.lng]),
@@ -212,7 +214,10 @@ function App() {
   const items = all
     .filter(
       (e) =>
-        (manage || (view === "My events" ? e.joined : e.starts > Date.now())) &&
+        (manage
+          ? canManage(e)
+          : e.published &&
+            (view === "My events" ? e.joined : e.starts > Date.now())) &&
         [e.title, e.venue, e.category]
           .join(" ")
           .toLowerCase()
@@ -251,7 +256,11 @@ function App() {
       wait(false);
     }
   }
-  const refresh = async () => set(await api("events"));
+  const refresh = async () => {
+    const result = await api("events");
+    set(result);
+    return result.user;
+  };
   useEffect(() => {
     run(refresh);
     const key = (e) => {
@@ -285,8 +294,8 @@ function App() {
   function mutate(url, method = "POST", body, after = () => dialog("")) {
     run(async () => {
       await api(url, method, body);
-      await refresh();
-      after();
+      const account = await refresh();
+      after(account);
     });
   }
   function edit(e) {
@@ -307,6 +316,8 @@ function App() {
       id ? "PUT" : "POST",
       {
         ...b,
+        published:
+          !!current?.published || ev.nativeEvent.submitter?.value === "publish",
         starts: new Date(b.starts).getTime(),
         capacity: +b.capacity,
         lat: +coords[0],
@@ -336,7 +347,7 @@ function App() {
           EventNavigator
         </button>
         <nav>
-          {["Explore", admin ? "Manage" : "My events"].map((v, i) => (
+          {["Explore", manager ? "Manage" : "My events"].map((v, i) => (
             <button
               key={v}
               className={view === v ? "active" : ""}
@@ -357,7 +368,10 @@ function App() {
           </button>
           {user ? (
             <>
-              <strong>{user.name.split(" ")[0]}</strong>
+              <strong>
+                {user.name.split(" ")[0]}
+                <span className="role">{user.role}</span>
+              </strong>
               <button
                 title="Sign out"
                 onClick={() =>
@@ -368,15 +382,27 @@ function App() {
               </button>
             </>
           ) : (
-            <button
-              className="primary"
-              onClick={() => {
-                select(null);
-                dialog("login");
-              }}
-            >
-              Sign in
-            </button>
+            <>
+              {" "}
+              <button
+                className="join"
+                onClick={() => {
+                  select(null);
+                  dialog("signup");
+                }}
+              >
+                Sign up
+              </button>
+              <button
+                className="primary"
+                onClick={() => {
+                  select(null);
+                  dialog("login");
+                }}
+              >
+                Sign in
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -384,7 +410,9 @@ function App() {
         <section className="heading">
           <h1>
             {manage
-              ? "Manage events"
+              ? admin
+                ? "Manage all events"
+                : "My organized events"
               : view === "Explore"
                 ? "Discover events"
                 : "My events"}
@@ -467,7 +495,13 @@ function App() {
                 <Poster event={e} />
                 <div>
                   <small style={{ color: color(e) }}>
-                    {e.category} {e.joined ? " · Registered" : ""}
+                    {e.category}{" "}
+                    {manage && (
+                      <span className={e.published ? "live" : "draft"}>
+                        {e.published ? "Published" : "Draft"}
+                      </span>
+                    )}{" "}
+                    {e.joined ? " · Registered" : ""}
                   </small>
                   <h3>{e.title}</h3>
                   <p>
@@ -572,18 +606,55 @@ function App() {
                     modal,
                     "POST",
                     Object.fromEntries(new FormData(e.target)),
-                    () => dialog(id ? "details" : ""),
+                    (account) => {
+                      if (account.role !== "attendee") {
+                        tab("Manage");
+                        dialog("");
+                      } else {
+                        tab("Explore");
+                        dialog(id ? "details" : "");
+                      }
+                    },
                   );
                 }}
               >
-                <h2>
-                  {modal === "login" ? "Sign in" : "Create student account"}
-                </h2>
+                <h2>{modal === "login" ? "Sign in" : "Create your account"}</h2>
                 {modal === "signup" && (
-                  <label>
-                    Full name
-                    <input required name="name" maxLength="70" />
-                  </label>
+                  <>
+                    <fieldset className="roles">
+                      <legend>Who are you?</legend>
+                      <label>
+                        <input
+                          type="radio"
+                          name="role"
+                          value="attendee"
+                          required
+                        />
+                        <span>
+                          <Ticket />
+                          Attendee
+                        </span>
+                        <p>Find nearby events and register.</p>
+                      </label>
+                      <label>
+                        <input
+                          type="radio"
+                          name="role"
+                          value="organizer"
+                          required
+                        />
+                        <span>
+                          <CalendarDays />
+                          Organizer
+                        </span>
+                        <p>Create events and manage attendance.</p>
+                      </label>
+                    </fieldset>
+                    <label>
+                      Full name
+                      <input required name="name" maxLength="70" />
+                    </label>
+                  </>
                 )}
                 <label>
                   Email
@@ -607,7 +678,7 @@ function App() {
                   onClick={() => dialog(modal === "login" ? "signup" : "login")}
                 >
                   {modal === "login"
-                    ? "Create a student account"
+                    ? "Create an account"
                     : "Already registered? Sign in"}
                 </button>
               </form>
@@ -640,12 +711,25 @@ function App() {
                 <p>
                   {current.booked} / {current.capacity} spots taken
                 </p>
-                {admin ? (
+                {canManage(current) ? (
                   <>
-                    <button className="primary" onClick={() => run(loadRoster)}>
-                      Attendance & registrations
-                    </button>
-                    {current.starts > Date.now() && (
+                    {!current.published ? (
+                      <button
+                        className="primary"
+                        disabled={busy}
+                        onClick={() => mutate(route + "/publish", "PUT", {})}
+                      >
+                        Publish event
+                      </button>
+                    ) : (
+                      <button
+                        className="primary"
+                        onClick={() => run(loadRoster)}
+                      >
+                        Attendance & registrations
+                      </button>
+                    )}
+                    {(!current.published || current.starts > Date.now()) && (
                       <button onClick={() => edit(current)}>Edit event</button>
                     )}
                     <button
@@ -657,6 +741,8 @@ function App() {
                       Delete event
                     </button>
                   </>
+                ) : manager ? (
+                  <p>Sign in as an attendee to register.</p>
                 ) : current.attended ? (
                   <a href={"/api/" + route + "/certificate"}>
                     Download certificate
@@ -785,9 +871,16 @@ function App() {
                     />
                   </label>
                 ))}
-                <button className="primary" disabled={busy}>
-                  Save event
-                </button>
+                <div className="saveActions">
+                  {!current?.published && (
+                    <button value="draft" disabled={busy}>
+                      Save draft
+                    </button>
+                  )}
+                  <button className="primary" value="publish" disabled={busy}>
+                    {current?.published ? "Save changes" : "Publish event"}
+                  </button>
+                </div>
               </form>
             )}
             {message}

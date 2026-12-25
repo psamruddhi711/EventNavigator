@@ -24,6 +24,23 @@ const db = mysql.createPool({
 const sql = async (q, p = [], cx = db) => (await cx.execute(q, p))[0];
 for (const q of readFileSync("schema.sql", "utf8").split(";"))
   if (q.trim()) await sql(q);
+// Upgrade existing installations without changing IDs, sessions or bookings.
+const [roleColumn] = await sql("SHOW COLUMNS FROM users LIKE 'role'");
+if (roleColumn.Type.includes("'student'")) {
+  await sql(
+    "ALTER TABLE users MODIFY role ENUM('student','admin','attendee','organizer') DEFAULT 'attendee'",
+  );
+  await sql(
+    "UPDATE users SET role='attendee' WHERE role='student' OR role IS NULL",
+  );
+  await sql(
+    "ALTER TABLE users MODIFY role ENUM('attendee','organizer','admin') NOT NULL DEFAULT 'attendee'",
+  );
+}
+if (!(await sql("SHOW COLUMNS FROM events LIKE 'owner_id'")).length)
+  await sql(
+    "ALTER TABLE events ADD owner_id INT NULL, ADD published BOOLEAN NOT NULL DEFAULT TRUE, ADD FOREIGN KEY(owner_id) REFERENCES users(id)",
+  );
 const random = () => randomBytes(32).toString("hex");
 const derive = async (p, s) =>
   (await promisify(scrypt)(p, s, 64)).toString("hex");
@@ -39,11 +56,10 @@ if (env.ADMIN_EMAIL && env.ADMIN_PASSWORD?.length >= 12) {
       "INSERT INTO users(name,email,password,role) VALUES('Administrator',?,?,'admin')",
       [email, await hash(env.ADMIN_PASSWORD)],
     );
-  else if (existing.role !== "admin")
-    throw Error("Admin email already registered by student");
+  else if (existing.role !== "admin") throw Error("Admin email already in use");
 }
 const insert =
-  "INSERT INTO events(title,category,venue,lat,lng,description,starts,capacity) VALUES(?,?,?,?,?,?,?,?)";
+  "INSERT INTO events(title,category,venue,lat,lng,description,starts,capacity,owner_id,published) VALUES(?,?,?,?,?,?,?,?,?,?)";
 if (
   env.SEED === "true" &&
   !(await sql("SELECT id FROM events LIMIT 1")).length
@@ -51,7 +67,7 @@ if (
   for (const [i, row] of samples.entries()) {
     const date = new Date(Date.now() + (i + 1) * 86400000);
     date.setUTCHours(i === 3 ? 1 : 13, 0, 0, 0);
-    await sql(insert, [...row, date.getTime(), 40 + i * 10]);
+    await sql(insert, [...row, date.getTime(), 40 + i * 10, null, true]);
   }
 }
 const app = express();
@@ -114,12 +130,19 @@ app.post(
         p.length <= 128,
       "Enter a valid email and 8–128 character password.",
     );
-    if (req.path.endsWith("signup"))
-      await sql("INSERT INTO users(name,email,password) VALUES(?,?,?)", [
+    if (req.path.endsWith("signup")) {
+      const { role } = req.body;
+      check(
+        ["attendee", "organizer"].includes(role),
+        "Choose Attendee or Organizer.",
+      );
+      await sql("INSERT INTO users(name,email,password,role) VALUES(?,?,?,?)", [
         field(name, 70),
         email,
         await hash(p),
+        role,
       ]);
+    }
     const [user] = await sql("SELECT * FROM users WHERE email=?", [email]);
     const [salt, key] = user?.password.split(":") || ["dummy", "0".repeat(128)];
     check(
@@ -146,8 +169,12 @@ app.get("/api/events", async (req, res) =>
   res.json({
     user: req.user || null,
     events: await sql(
-      "SELECT e.*, (SELECT COUNT(*) FROM registrations WHERE eid=e.id) AS booked,r.uid AS joined,r.attended FROM events e LEFT JOIN registrations r ON r.eid=e.id AND r.uid=? ORDER BY starts",
-      [req.user?.id || 0],
+      "SELECT e.*, (SELECT COUNT(*) FROM registrations WHERE eid=e.id) AS booked,r.uid AS joined,r.attended FROM events e LEFT JOIN registrations r ON r.eid=e.id AND r.uid=? WHERE e.published=1 OR e.owner_id=? OR ?=1 ORDER BY starts",
+      [
+        req.user?.id || 0,
+        req.user?.id || 0,
+        req.user?.role === "admin" ? 1 : 0,
+      ],
     ),
   }),
 );
@@ -185,8 +212,9 @@ async function locked(id, work) {
 }
 app.route("/api/events/:id/registration").post(register).delete(register);
 async function register(req, res) {
-  check(req.user.role === "student", "Student account required", 403);
+  check(req.user.role === "attendee", "Attendee account required", 403);
   await locked(req.params.id, async (e, total, run) => {
+    check(e.published, "Event unavailable", 404);
     check(e.starts > Date.now(), "Registration closed", 409);
     if (req.method === "POST") {
       check(total < e.capacity, "Event full", 409);
@@ -237,7 +265,28 @@ app.get("/api/events/:id/certificate", async (req, res) => {
   doc.end();
 });
 app.use("/api", (req, res, next) => {
-  check(req.user.role === "admin", "Administrator required", 403);
+  check(
+    ["admin", "organizer"].includes(req.user.role),
+    "Organizer or admin required",
+    403,
+  );
+  next();
+});
+// Ownership is immutable. Check it before any event management operation.
+app.param("id", async (req, res, next, id) => {
+  if (!/^\d+$/.test(id)) return res.sendStatus(404);
+  next();
+});
+app.use("/api/events/:id", async (req, res, next) => {
+  const [event] = await sql("SELECT owner_id FROM events WHERE id=?", [
+    req.params.id,
+  ]);
+  check(event, "Event unavailable", 404);
+  check(
+    req.user.role === "admin" || event.owner_id === req.user.id,
+    "You can only manage your own events.",
+    403,
+  );
   next();
 });
 app.post("/api/events", save);
@@ -259,6 +308,8 @@ async function save(req, res) {
       starts < 8640000000000000,
     "Check date, location and capacity.",
   );
+  const published = req.body.published;
+  check(typeof published === "boolean", "Choose draft or published.");
   const values = [
     field(title, 90),
     category,
@@ -272,19 +323,34 @@ async function save(req, res) {
   if (req.params.id)
     await locked(req.params.id, async (e, total, run) => {
       check(
-        e.starts > Date.now() && capacity >= total,
+        (!e.published || e.starts > Date.now()) && capacity >= total,
         "Event started or capacity below registrations.",
         409,
       );
       await run(
-        "UPDATE events SET title=?,category=?,venue=?,lat=?,lng=?,description=?,starts=?,capacity=? WHERE id=?",
-        [...values, e.id],
+        "UPDATE events SET title=?,category=?,venue=?,lat=?,lng=?,description=?,starts=?,capacity=?,published=(published OR ?) WHERE id=?",
+        [...values, published, e.id],
       );
     });
   else
-    return res.status(201).json({ id: (await sql(insert, values)).insertId });
+    return res
+      .status(201)
+      .json({
+        id: (await sql(insert, [...values, req.user.id, published])).insertId,
+      });
   res.json({ ok: true });
 }
+app.put("/api/events/:id/publish", async (req, res) => {
+  await locked(req.params.id, async (e, total, run) => {
+    check(
+      e.starts > Date.now(),
+      "Set a future start time before publishing.",
+      409,
+    );
+    await run("UPDATE events SET published=1 WHERE id=?", [e.id]);
+  });
+  res.json({ ok: true });
+});
 app.delete("/api/events/:id", async (req, res) => {
   await locked(req.params.id, async (e, total, run) => {
     check(!total, "Cannot delete an event with registrations.", 409);
@@ -312,11 +378,9 @@ app.use((err, req, res, next) => {
   if (err.code === "ER_DUP_ENTRY")
     return res.status(409).json({ error: "Already registered." });
   if (!err.codeStatus) console.error(err.message);
-  res
-    .status(err.codeStatus || err.status || 500)
-    .json({
-      error: err.codeStatus ? err.message : "Unable to process request.",
-    });
+  res.status(err.codeStatus || err.status || 500).json({
+    error: err.codeStatus ? err.message : "Unable to process request.",
+  });
 });
 app.listen(Number(env.PORT || 4173), env.HOST || "127.0.0.1", () =>
   console.log("EventNavigator ready"),
